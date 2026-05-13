@@ -1,0 +1,29 @@
+Phan 1 - Phan tich logic
+
+Phân tích Logic Giao dịch (Transaction)
+1) Truy vết mã nguồn hiện tại (Trace code)
+Mở phiên làm việc (Session): Khởi tạo kết nối với cơ sở dữ liệu.
+
+Cập nhật đơn hàng: Lấy thông tin đơn hàng (Order), thiết lập trạng thái thành "ĐÃ THANH TOÁN" (PAID) và cập nhật trực tiếp vào cơ sở dữ liệu.
+
+Giả lập lỗi: Một ngoại lệ luồng thực thi (RuntimeException) được ném ra ngay trước khi thực hiện bước trừ tiền trong tài khoản.
+
+Xử lý ngoại lệ: Hệ thống bắt được lỗi nhưng chỉ thực hiện in thông báo ra màn hình mà không có lệnh hoàn tác (rollback).
+
+Đóng phiên: Kết thúc kết nối và đóng session.
+
+2) Tại sao đơn hàng cập nhật sai trạng thái dù tiền chưa trừ?
+Thiếu quản lý giao dịch: Do không có cơ chế Transaction bao quanh toàn bộ logic, các thay đổi đối với thực thể đơn hàng sẽ được lưu ngay lập tức (thông qua cơ chế tự động lưu - auto-commit hoặc flush khi đóng session).
+
+Lỗi ngắt quãng: Ngoại lệ xảy ra giữa chừng khiến tiến trình bị dừng lại trước khi chạm đến logic trừ tiền.
+
+Dữ liệu không nhất quán: Vì lệnh hoàn tác không được gọi, trạng thái "ĐÃ THANH TOÁN" vẫn tồn tại trong cơ sở dữ liệu dù thực tế giao dịch tài chính đã thất bại, dẫn đến tình trạng sai lệch dữ liệu nghiêm trọng.
+
+3) Vòng đời giao dịch đang thiếu những lệnh quan trọng nào?
+session.beginTransaction(): Lệnh bắt đầu một đơn vị công việc logic để đảm bảo tính nguyên tử (Atomicity).
+
+transaction.commit(): Lệnh xác nhận và lưu vĩnh viễn toàn bộ thay đổi vào cơ sở dữ liệu chỉ khi tất cả các bước đều thành công.
+
+transaction.rollback(): Lệnh cực kỳ quan trọng trong khối catch để hủy bỏ mọi thay đổi đã thực hiện nếu có bất kỳ lỗi nào xảy ra trong quá trình xử lý.
+
+Kiểm tra tính hợp lệ (Bổ sung): Thiếu các bước kiểm tra logic nghiệp vụ như kiểm tra số dư tài khoản hoặc kiểm tra tồn kho trước khi tiến hành thay đổi trạng thái đơn hàng.
